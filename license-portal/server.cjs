@@ -17,6 +17,7 @@ const planDefaults = {
   TRIAL: { expiresAt: () => new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10), limits: { maxStorageGb: 100, maxDevices: 5, maxUsers: 3, maxStudies: 1000 }, features: ['dicom-store', 'web-viewer', 'local-import', 'backup'] },
   PRO: { expiresAt: null, limits: { maxStorageGb: 500, maxDevices: 10, maxUsers: null, maxStudies: null }, features: ['dicom-store', 'web-viewer', 'local-import', 'backup'] },
   FULL: { expiresAt: null, limits: { maxStorageGb: 10000, maxDevices: 1000, maxUsers: null, maxStudies: null }, features: ['dicom-store', 'web-viewer', 'local-import', 'backup', 'worklist'] },
+  WORKLIST: { expiresAt: null, limits: { maxStorageGb: 10000, maxDevices: 1000, maxUsers: null, maxStudies: null }, features: ['worklist'] },
 };
 
 function loadIssuerKey() {

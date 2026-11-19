@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, lazy, Suspense } from 'react';
+import { useRef, useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { X, Shield, ChevronDown, List, Activity, Settings as SettingsIcon, User, Eye, EyeOff, Database, Server, LockKeyhole, LogOut, ClipboardList } from 'lucide-react';
 import { usePacsStore } from '@/lib/usePacsStore';
 import type { Study } from '@/types';
@@ -75,6 +75,17 @@ export default function ViewerApp() {
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const adminRef = useRef<HTMLDivElement>(null);
 
+  // Licenca do plano WORKLIST nao inclui o PACS (lista de exames/visualizador): mostra apenas o cadastro de worklist.
+  const applyLicenseFeatures = useCallback((features: unknown): boolean => {
+    const list = Array.isArray(features) ? features : null;
+    const worklistOnly = !!list && list.includes('worklist') && !list.includes('web-viewer');
+    if (worklistOnly) {
+      setTabs((current) => current.filter((tab) => tab.kind !== 'worklist' && tab.kind !== 'viewer'));
+      setActiveTabId('worklistSchedule');
+    }
+    return !worklistOnly;
+  }, []);
+
   useEffect(() => {
     const close = (event: MouseEvent) => {
       if (adminRef.current && !adminRef.current.contains(event.target as Node)) setAdminMenuOpen(false);
@@ -89,9 +100,9 @@ export default function ViewerApp() {
       if (!response.ok) { setClinicalToken(null); return; }
       const session = await response.json();
       setAuthenticated(true); setUserRole(session.role); setDisplayName(session.displayName || session.user);
-      await refreshData();
+      if (applyLicenseFeatures(session.features)) await refreshData();
     }).catch(() => undefined);
-  }, [refreshData]);
+  }, [refreshData, applyLicenseFeatures]);
 
   useEffect(() => {
     fetch('/api/config')
@@ -117,8 +128,9 @@ export default function ViewerApp() {
     setActiveTabId(id);
   };
   const closeTab = (id: string) => {
-    setTabs((current) => current.filter((tab) => tab.id !== id));
-    if (activeTabId === id) setActiveTabId('worklist');
+    const remaining = tabs.filter((tab) => tab.id !== id);
+    setTabs(remaining);
+    if (activeTabId === id) setActiveTabId(remaining[0]?.id ?? 'worklist');
   };
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const directStudyId = new URLSearchParams(window.location.search).get('study');
@@ -149,7 +161,8 @@ export default function ViewerApp() {
       setLoginError('');
       setPreAuthToken(''); setMfaCode('');
       store.addLog('success', `Login do Viewer realizado por ${user}`, 'AUTH');
-      await refreshData();
+      const session: { features?: unknown } = await apiFetch('/api/auth/session').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      if (applyLicenseFeatures(session.features)) await refreshData();
       return;
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : 'Usuário ou senha inválidos.');

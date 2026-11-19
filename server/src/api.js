@@ -288,7 +288,7 @@ export function createApiRouter(scp, db, config, logger, getConfig, setConfig) {
   router.post('/api/auth/logout', clinical, (req, res) => { logoutClinical(req); res.json({ ok: true }); });
   router.post('/api/auth/totp/setup', clinical, (req, res) => { try { res.json(beginTotpSetup(db, req.clinicalUser.userId)); } catch (error) { res.status(400).json({ error: error.message }); } });
   router.post('/api/auth/totp/confirm', clinical, (req, res) => { try { confirmTotpSetup(db, req.clinicalUser.userId, req.body?.code); appendAudit(db, { actor: req.clinicalUser.user, role: req.clinicalUser.role, action: 'TOTP_ENABLED', resource: 'USER' }); res.json({ ok: true }); } catch (error) { res.status(400).json({ error: error.message }); } });
-  router.get('/api/auth/session', clinical, (req, res) => res.json({ ok: true, user: req.clinicalUser.user, displayName: req.clinicalUser.displayName, role: req.clinicalUser.role }));
+  router.get('/api/auth/session', clinical, (req, res) => { const state = licenseStatus(); res.json({ ok: true, user: req.clinicalUser.user, displayName: req.clinicalUser.displayName, role: req.clinicalUser.role, plan: state.active ? state.license.plan : null, features: state.active ? (state.license.features ?? []) : [] }); });
   router.post('/api/auth/change-password', clinical, (req, res) => {
     try { changePassword(db, req.clinicalUser.userId, String(req.body?.password ?? '')); invalidateClinicalSessions(req.clinicalUser.userId, (req.get('Authorization') ?? '').replace(/^Bearer /, '')); appendAudit(db, { actor: req.clinicalUser.user, role: req.clinicalUser.role, action: 'PASSWORD_CHANGED', resource: 'USER' }); res.json({ ok: true }); }
     catch (error) { res.status(400).json({ error: error.message }); }

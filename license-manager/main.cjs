@@ -67,6 +67,11 @@ function issue(claims) {
       limits: { maxStorageGb: 10000, maxDevices: 1000, maxUsers: null, maxStudies: null },
       features: ['dicom-store', 'web-viewer', 'local-import', 'backup', 'worklist'],
     },
+    WORKLIST: {
+      expiresAt: null,
+      limits: { maxStorageGb: 10000, maxDevices: 1000, maxUsers: null, maxStudies: null },
+      features: ['worklist'],
+    },
   };
   const preset = planDefaults[plan] || planDefaults.PRO;
   const customExpiresAt = normalizeExpiration(claims.expiresAt);
