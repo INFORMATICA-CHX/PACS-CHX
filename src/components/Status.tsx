@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import type { LogLevel } from '@/types';
 import type { PacsStore } from '@/lib/usePacsStore';
+import { formatBytes, useStorageUsage } from '@/lib/useStorageUsage';
 
 interface StatusProps {
   store: PacsStore;
@@ -33,6 +34,7 @@ const levelConfig: Record<LogLevel, { icon: typeof Info; color: string; bg: stri
 
 export function Status({ store }: StatusProps) {
   const { status, logs, config, toggleServer, clearLogs, addLog, recordReceivedStudy } = store;
+  const { usage: storage } = useStorageUsage(config.apiPort);
 
   const stats = useMemo(
     () => [
@@ -40,9 +42,10 @@ export function Status({ store }: StatusProps) {
       { label: 'Uptime', value: formatUptime(status.startedAt), icon: Activity, accent: 'cyan' },
       { label: 'Conexões hoje', value: String(status.connectionsToday), icon: Radio, accent: 'blue' },
       { label: 'Estudos armazenados', value: String(status.studiesStored), icon: Database, accent: 'violet' },
-      { label: 'Armazenamento usado', value: `${status.storageUsedGb} GB`, icon: HardDrive, accent: 'amber' },
+      { label: 'Armazenamento usado (imagens)', value: formatBytes(storage?.usedBytes), icon: HardDrive, accent: 'amber' },
+      { label: storage?.diskTotalBytes ? `Livre no disco de ${formatBytes(storage.diskTotalBytes)}` : 'Livre no disco', value: formatBytes(storage?.diskFreeBytes), icon: HardDrive, accent: 'amber' },
     ],
-    [status],
+    [status, storage],
   );
 
   const accentMap: Record<string, string> = {
@@ -88,7 +91,7 @@ export function Status({ store }: StatusProps) {
             {stats.map((s) => {
               const Icon = s.icon;
               return (
-                <div key={s.label} className={`rounded-lg border p-4 ${accentMap[s.accent]}`}>
+                <div key={s.label} title={s.icon === HardDrive ? storage?.path : undefined} className={`rounded-lg border p-4 ${accentMap[s.accent]}`}>
                   <Icon size={20} className="mb-2 opacity-80" />
                   <div className="text-2xl font-bold text-slate-900 tabular-nums">{s.value}</div>
                   <div className="text-xs text-slate-500 mt-0.5">{s.label}</div>

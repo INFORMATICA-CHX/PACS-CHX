@@ -8,7 +8,8 @@ import { dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { activateLicense, deactivateLicense, enforceLicense, licenseStatus } from './license.js';
 import { configureServicePassword, confirmServiceTotp, loginService, logoutService, requireServiceSession, serviceAuthStatus, setupServiceTotp, verifyServiceTotp } from './serviceAuth.js';
-import { invalidateClinicalSessions, loginClinical, logoutClinical, requireClinicalSession, requireLoopback, verifyClinicalTotp } from './auth.js';
+import { invalidateClinicalSessions, loginClinical, logoutClinical, requireClinicalSession, requireLoopback, verifyClinicalTotp, isLoopbackRequest } from './auth.js';
+import { getStorageUsage } from './storageUsage.js';
 import { appendAudit, beginTotpSetup, changePassword, confirmTotpSetup, contentHash, createUser, deleteUser, listUsers, unlockUser, updateUser, verifyAudit } from './securityStore.js';
 import { createEncryptedBackup } from './backup.js';
 import { readDicomFile, readDicomFileAsync, writeDicomFile } from './dataProtection.js';
@@ -1067,13 +1068,20 @@ export function createApiRouter(scp, db, config, logger, getConfig, setConfig) {
     const studyCount = db.prepare('SELECT COUNT(*) as c FROM studies').get().c;
     const instanceCount = db.prepare('SELECT COUNT(*) as c FROM instances').get().c;
     const seriesCount = db.prepare('SELECT COUNT(*) as c FROM series').get().c;
-    let storageBytes = 0;
-    for (const row of db.prepare('SELECT file_path FROM instances').all()) {
-      try { storageBytes += statSync(row.file_path).size; } catch { /* missing file */ }
-    }
+    const storage = getStorageUsage(config.storagePath);
     let databaseBytes = 0;
     try { databaseBytes = statSync(config.dbPath).size; } catch { /* unavailable */ }
-    res.json({ patientCount, studyCount, seriesCount, instanceCount, storageBytes, databaseBytes });
+    res.json({ patientCount, studyCount, seriesCount, instanceCount, storageBytes: storage.usedBytes, databaseBytes, storage });
+  });
+
+  // Uso real da pasta das imagens + disco onde ela esta. Liberado no proprio servidor
+  // ou para usuarios logados no Viewer (tela de Status).
+  router.get('/api/storage', (req, res, next) => (isLoopbackRequest(req) ? next() : clinical(req, res, next)), (req, res) => {
+    try {
+      const storage = getStorageUsage(config.storagePath, { force: req.query.refresh === '1' });
+      const license = licenseStatus();
+      res.json({ ...storage, licenseLimitBytes: license.active ? license.license.limits.maxStorageGb * 1024 ** 3 : null });
+    } catch (error) { res.status(500).json({ error: error.message }); }
   });
 
   router.post('/api/database/backup', requireLoopback, (req, res) => {

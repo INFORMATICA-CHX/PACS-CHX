@@ -6,6 +6,7 @@ import { ServerTab } from '@/components/tabs/ServerTab';
 import { DatabaseTab } from '@/components/tabs/DatabaseTab';
 import { ConnectionTab } from '@/components/tabs/ConnectionTab';
 import { LicenseTab } from '@/components/tabs/LicenseTab';
+import { formatBytes, useStorageUsage } from '@/lib/useStorageUsage';
 import { LocalizationTab } from '@/components/tabs/LocalizationTab';
 
 type ManagerTab = 'home' | 'server' | 'database' | 'connection' | 'license' | 'localization';
@@ -26,6 +27,7 @@ export function ManagerPanel({ store, onOpenViewer }: Props) {
     void window.localPacs?.getAppVersion().then(setAppVersion).catch(() => {});
   }, []);
   const { status, config } = store;
+  const { usage: storage } = useStorageUsage(config.apiPort);
   const active = tabs.find((item) => item.id === tab)!;
   const ActiveIcon = active.icon;
   const uptime = status.startedAt ? formatUptime(status.startedAt) : '—';
@@ -40,7 +42,7 @@ export function ManagerPanel({ store, onOpenViewer }: Props) {
     <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <header className="manager-topbar flex min-h-[76px] items-center border-b bg-white px-6"><div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><ActiveIcon size={20}/></div><div className="ml-3"><h1 className="text-lg font-bold tracking-tight text-slate-900">{active.label}</h1><p className="text-xs text-slate-500">{active.description} · configuração local do servidor</p></div><div className="ml-auto flex items-center gap-3"><div className="hidden text-right md:block"><div className="text-xs font-semibold text-slate-700">{config.aeTitle}</div><div className="font-mono text-[10px] text-slate-400">{config.listenIp}:{config.listenPort}</div></div><div className={`grid h-10 w-10 place-items-center rounded-xl ${status.running ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}><Activity size={19}/></div></div></header>
       <div className="manager-content flex-1 overflow-auto">{tab === 'home' && <HomeTab store={store} onOpenViewer={onOpenViewer}/>} {tab === 'server' && <ServerTab store={store}/>} {tab === 'database' && <DatabaseTab store={store}/>} {tab === 'connection' && <ConnectionTab store={store}/>} {tab === 'license' && <LicenseTab store={store}/>} {tab === 'localization' && <LocalizationTab store={store}/>}</div>
-      <footer className="manager-statusbar flex min-h-9 items-center gap-4 border-t px-5 text-[11px]"><span className={`h-2 w-2 rounded-full ${status.running ? 'bg-emerald-500' : 'bg-red-500'}`}/><b className={status.running ? 'text-emerald-700' : 'text-red-700'}>{status.running ? 'ONLINE' : 'OFFLINE'}</b><span className="flex items-center gap-1 text-slate-500"><Radio size={12}/> DICOM <b className="font-mono text-slate-700">:{config.listenPort}</b></span><span className="flex items-center gap-1 text-slate-500"><Settings2 size={12}/> API <b className="font-mono text-slate-700">:{config.apiPort}</b></span><span className="flex min-w-0 items-center gap-1 text-slate-500"><HardDrive size={12}/><span className="max-w-[300px] truncate font-mono text-slate-700" title={config.storagePath}>{config.storagePath}</span></span>{status.lastError ? <span className="ml-auto max-w-64 truncate text-red-600" title={status.lastError}>{status.lastError}</span> : <span className="ml-auto text-slate-400">Monitoramento em tempo real</span>}</footer>
+      <footer className="manager-statusbar flex min-h-9 items-center gap-4 border-t px-5 text-[11px]"><span className={`h-2 w-2 rounded-full ${status.running ? 'bg-emerald-500' : 'bg-red-500'}`}/><b className={status.running ? 'text-emerald-700' : 'text-red-700'}>{status.running ? 'ONLINE' : 'OFFLINE'}</b><span className="flex items-center gap-1 text-slate-500"><Radio size={12}/> DICOM <b className="font-mono text-slate-700">:{config.listenPort}</b></span><span className="flex items-center gap-1 text-slate-500"><Settings2 size={12}/> API <b className="font-mono text-slate-700">:{config.apiPort}</b></span><span className="flex min-w-0 items-center gap-1 text-slate-500"><HardDrive size={12}/><span className="max-w-[300px] truncate font-mono text-slate-700" title={storage?.path ?? config.storagePath}>{storage?.path ?? config.storagePath}</span>{storage && <span className="whitespace-nowrap text-slate-500">· <b className="text-slate-700">{formatBytes(storage.usedBytes)}</b> usados · <b className="text-slate-700">{formatBytes(storage.diskFreeBytes)}</b> livres</span>}</span>{status.lastError ? <span className="ml-auto max-w-64 truncate text-red-600" title={status.lastError}>{status.lastError}</span> : <span className="ml-auto text-slate-400">Monitoramento em tempo real</span>}</footer>
     </main>
   </div>;
 }

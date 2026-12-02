@@ -115,11 +115,15 @@ export function invalidateClinicalSessions(userId, exceptToken = '') {
   for (const [token, session] of sessions) if (session.userId === Number(userId) && token !== exceptToken) sessions.delete(token);
 }
 
-export function requireLoopback(req, res, next) {
+export function isLoopbackRequest(req) {
   const address = req.socket?.remoteAddress ?? '';
   const host = String(req.get('host') ?? '').toLowerCase();
   const loopbackAddress = address === '127.0.0.1' || address === '::1' || address.startsWith('::ffff:127.');
   const loopbackHost = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?$/.test(host);
-  if (loopbackAddress && loopbackHost) return next();
+  return loopbackAddress && loopbackHost;
+}
+
+export function requireLoopback(req, res, next) {
+  if (isLoopbackRequest(req)) return next();
   return res.status(403).json({ error: 'Operação administrativa permitida somente no computador do servidor.' });
 }
