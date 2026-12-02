@@ -252,7 +252,6 @@ export function usePacsStore(options: { loadClinicalData?: boolean } = {}) {
       ...prev,
       connectionsToday: prev.connectionsToday + 1,
       studiesStored: prev.studiesStored + 1,
-      storageUsedGb: Number((prev.storageUsedGb + safeImageCount * 0.018).toFixed(2)),
     }));
     addLog('success', `C-STORE recebido de ${source}: ${safeImageCount} imagem(ns) indexadas`, 'SCP');
   }, [addLog]);

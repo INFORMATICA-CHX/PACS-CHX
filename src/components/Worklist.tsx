@@ -11,6 +11,7 @@ import type { PacsStore } from '@/lib/usePacsStore';
 import { generateImageStack } from '@/lib/imageGenerator';
 import { viewportFromImage, renderImage } from '@/lib/dicomViewer';
 import { apiFetch, sessionFragment } from '@/lib/apiClient';
+import { formatBytes, useStorageUsage } from '@/lib/useStorageUsage';
 
 interface WorklistProps {
   store: PacsStore;
@@ -454,6 +455,7 @@ function StudyCard({
 
 export function Worklist({ store, onOpenStudy, userRole = 'viewer' }: WorklistProps) {
   const { studies, series, status, addLog, dataLoading, dataError, refreshData } = store;
+  const { usage: storage } = useStorageUsage(store.config.apiPort);
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState<DateFilter>('ALL');
   const [modalityFilter, setModalityFilter] = useState('ALL');
@@ -639,7 +641,11 @@ export function Worklist({ store, onOpenStudy, userRole = 'viewer' }: WorklistPr
   };
 
   const firstSelected = filtered.find((s) => selectedIds.has(s.id));
-  const storagePct = Math.min(100, (status.storageUsedGb / 893.66) * 100);
+  // Barra = quanto do disco onde estao as imagens ja esta ocupado (dados reais do servidor).
+  const diskUsedBytes = storage?.diskTotalBytes != null && storage.diskFreeBytes != null ? storage.diskTotalBytes - storage.diskFreeBytes : null;
+  const storagePct = diskUsedBytes != null && storage?.diskTotalBytes ? Math.min(100, (diskUsedBytes / storage.diskTotalBytes) * 100) : 0;
+  const storageTitle = storage ? `Imagens: ${formatBytes(storage.usedBytes)} em ${storage.path}
+Disco: ${formatBytes(storage.diskFreeBytes)} livres de ${formatBytes(storage.diskTotalBytes)}` : 'Armazenamento indisponivel';
   const selectedStudies = filtered.filter((s) => selectedIds.has(s.id));
   const selectedStudy = selectedStudies[0] ?? null;
   const applyTemplateVariables = (content: string, study: Study) => {
@@ -997,11 +1003,11 @@ export function Worklist({ store, onOpenStudy, userRole = 'viewer' }: WorklistPr
               <HardDrive size={12} />
               Armazenamento
             </div>
-            <span className="text-[11px] font-semibold" style={{ color: '#94a3b8' }}>
-              {status.storageUsedGb.toFixed(1)} GB
+            <span className="text-[11px] font-semibold" style={{ color: '#94a3b8' }} title={storageTitle}>
+              {formatBytes(storage?.usedBytes)}
             </span>
           </div>
-          <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: '#1e293b' }}>
+          <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: '#1e293b' }} title={storageTitle}>
             <div
               className="h-full rounded-full transition-all"
               style={{ width: `${storagePct}%`, background: storagePct > 80 ? '#ef4444' : '#06b6d4' }}
@@ -1260,7 +1266,7 @@ export function Worklist({ store, onOpenStudy, userRole = 'viewer' }: WorklistPr
             )}
           </div>
           <div className="flex items-center gap-4">
-            <span>{status.storageUsedGb.toFixed(2)} GB / 893.66 GB</span>
+            <span title={storageTitle}>{formatBytes(storage?.usedBytes)} de imagens · {formatBytes(storage?.diskFreeBytes)} livres de {formatBytes(storage?.diskTotalBytes)}</span>
             <span style={{ color: status.running ? '#10b981' : '#ef4444', fontWeight: 600 }}>
               {status.running ? ' Online' : ' Offline'}
             </span>

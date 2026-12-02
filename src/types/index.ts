@@ -98,7 +98,6 @@ export interface ServerStatus {
   startedAt: string | null;
   connectionsToday: number;
   studiesStored: number;
-  storageUsedGb: number;
   pid?: number | null;
   lastError?: string | null;
 }

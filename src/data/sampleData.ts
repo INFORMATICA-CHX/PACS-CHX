@@ -71,5 +71,4 @@ export const defaultStatus: ServerStatus = {
   startedAt: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
   connectionsToday: 14,
   studiesStored: 8,
-  storageUsedGb: 12.4,
 };
