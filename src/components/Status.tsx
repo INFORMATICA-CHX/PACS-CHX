@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import type { LogLevel } from '@/types';
 import type { PacsStore } from '@/lib/usePacsStore';
-import { formatBytes, useStorageUsage } from '@/lib/useStorageUsage';
+import { formatBytes, formatUsage, useStorageUsage } from '@/lib/useStorageUsage';
 
 interface StatusProps {
   store: PacsStore;
@@ -42,7 +42,7 @@ export function Status({ store }: StatusProps) {
       { label: 'Uptime', value: formatUptime(status.startedAt), icon: Activity, accent: 'cyan' },
       { label: 'Conexões hoje', value: String(status.connectionsToday), icon: Radio, accent: 'blue' },
       { label: 'Estudos armazenados', value: String(status.studiesStored), icon: Database, accent: 'violet' },
-      { label: 'Armazenamento usado (imagens)', value: formatBytes(storage?.usedBytes), icon: HardDrive, accent: 'amber' },
+      { label: 'Armazenamento (usado / total)', value: formatUsage(storage), icon: HardDrive, accent: 'amber' },
       { label: storage?.diskTotalBytes ? `Livre no disco de ${formatBytes(storage.diskTotalBytes)}` : 'Livre no disco', value: formatBytes(storage?.diskFreeBytes), icon: HardDrive, accent: 'amber' },
     ],
     [status, storage],

@@ -19,6 +19,12 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${(bytes / 1024 ** 4).toFixed(2)} TB`;
 }
 
+/** Formato padrao em todas as telas: "usado pelas imagens / capacidade total do disco". */
+export function formatUsage(usage: StorageUsage | null | undefined): string {
+  if (!usage) return '—';
+  return `${formatBytes(usage.usedBytes)} / ${formatBytes(usage.diskTotalBytes)}`;
+}
+
 /** Uso real da pasta das imagens DICOM e do disco onde ela esta, lido do servidor. */
 export function useStorageUsage(apiPort?: number, refreshMs = 60000) {
   const [usage, setUsage] = useState<StorageUsage | null>(null);

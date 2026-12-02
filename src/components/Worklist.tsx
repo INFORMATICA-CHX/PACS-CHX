@@ -11,7 +11,7 @@ import type { PacsStore } from '@/lib/usePacsStore';
 import { generateImageStack } from '@/lib/imageGenerator';
 import { viewportFromImage, renderImage } from '@/lib/dicomViewer';
 import { apiFetch, sessionFragment } from '@/lib/apiClient';
-import { formatBytes, useStorageUsage } from '@/lib/useStorageUsage';
+import { formatBytes, formatUsage, useStorageUsage } from '@/lib/useStorageUsage';
 
 interface WorklistProps {
   store: PacsStore;
@@ -644,6 +644,7 @@ export function Worklist({ store, onOpenStudy, userRole = 'viewer' }: WorklistPr
   // Barra = quanto do disco onde estao as imagens ja esta ocupado (dados reais do servidor).
   const diskUsedBytes = storage?.diskTotalBytes != null && storage.diskFreeBytes != null ? storage.diskTotalBytes - storage.diskFreeBytes : null;
   const storagePct = diskUsedBytes != null && storage?.diskTotalBytes ? Math.min(100, (diskUsedBytes / storage.diskTotalBytes) * 100) : 0;
+  const imagesPct = storage?.diskTotalBytes ? Math.min(storagePct, (storage.usedBytes / storage.diskTotalBytes) * 100) : 0;
   const storageTitle = storage ? `Imagens: ${formatBytes(storage.usedBytes)} em ${storage.path}
 Disco: ${formatBytes(storage.diskFreeBytes)} livres de ${formatBytes(storage.diskTotalBytes)}` : 'Armazenamento indisponivel';
   const selectedStudies = filtered.filter((s) => selectedIds.has(s.id));
@@ -1004,14 +1005,15 @@ Disco: ${formatBytes(storage.diskFreeBytes)} livres de ${formatBytes(storage.dis
               Armazenamento
             </div>
             <span className="text-[11px] font-semibold" style={{ color: '#94a3b8' }} title={storageTitle}>
-              {formatBytes(storage?.usedBytes)}
+              {formatUsage(storage)}
             </span>
           </div>
           <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: '#1e293b' }} title={storageTitle}>
-            <div
-              className="h-full rounded-full transition-all"
-              style={{ width: `${storagePct}%`, background: storagePct > 80 ? '#ef4444' : '#06b6d4' }}
-            />
+            {/* Ciano = imagens do PACS; cinza = outros dados no mesmo disco; vermelho quando o disco passa de 80%. */}
+            <div className="flex h-full transition-all" style={{ width: `${storagePct}%` }}>
+              <div className="h-full" style={{ width: storagePct ? `${(imagesPct / storagePct) * 100}%` : 0, background: storagePct > 80 ? '#ef4444' : '#06b6d4' }} />
+              <div className="h-full flex-1" style={{ background: storagePct > 80 ? '#f87171' : '#475569' }} />
+            </div>
           </div>
           <div className="flex items-center mt-1.5 gap-1" style={{ color: status.running ? '#34d399' : '#f87171' }}>
             <Activity size={11} />
@@ -1266,7 +1268,7 @@ Disco: ${formatBytes(storage.diskFreeBytes)} livres de ${formatBytes(storage.dis
             )}
           </div>
           <div className="flex items-center gap-4">
-            <span title={storageTitle}>{formatBytes(storage?.usedBytes)} de imagens · {formatBytes(storage?.diskFreeBytes)} livres de {formatBytes(storage?.diskTotalBytes)}</span>
+            <span title={storageTitle}>Armazenamento: {formatUsage(storage)}</span>
             <span style={{ color: status.running ? '#10b981' : '#ef4444', fontWeight: 600 }}>
               {status.running ? ' Online' : ' Offline'}
             </span>

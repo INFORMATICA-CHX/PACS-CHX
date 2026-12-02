@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
 import type { PacsStore } from '@/lib/usePacsStore';
-import { formatBytes, useStorageUsage } from '@/lib/useStorageUsage';
+import { formatUsage, useStorageUsage } from '@/lib/useStorageUsage';
 
 interface LicenseInfo { customer: string; machineId: string; plan: string; expiresAt: string | null; issuedAt: string; licenseId: string; limits: { maxStorageGb: number; maxDevices: number; maxUsers: number | null; maxStudies: number | null }; features: string[] }
 interface LicenseState { active: boolean; machineId?: string; key?: string; license?: LicenseInfo; activatedAt?: string; error?: string }
@@ -75,7 +75,7 @@ export function LicenseTab({ store }: { store: PacsStore }) {
           {state.active && license ? (
             <div className="space-y-4">
               <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4"><CheckCircle2 className="text-emerald-600"/><div><div className="font-semibold text-emerald-800">Licença válida e assinada</div><div className="text-sm text-emerald-700">{license.customer} · {license.plan}</div></div></div>
-              <div className="grid gap-3 md:grid-cols-4"><Info label="Armazenamento" value={`${formatBytes(storage?.usedBytes)} usados de ${license.limits.maxStorageGb} GB`}/><Info label="Dispositivos" value={String(license.limits.maxDevices)}/><Info label="Usuários" value={formatLimit(license.limits.maxUsers)}/><Info label="Estudos" value={formatLimit(license.limits.maxStudies)}/><Info label="Validade" value={formatExpiration(license.expiresAt)}/><Info label="ID" value={license.licenseId}/></div>
+              <div className="grid gap-3 md:grid-cols-4"><Info label="Armazenamento (usado / total)" value={formatUsage(storage)}/><Info label="Limite da licença" value={`${license.limits.maxStorageGb} GB`}/><Info label="Dispositivos" value={String(license.limits.maxDevices)}/><Info label="Usuários" value={formatLimit(license.limits.maxUsers)}/><Info label="Estudos" value={formatLimit(license.limits.maxStudies)}/><Info label="Validade" value={formatExpiration(license.expiresAt)}/><Info label="ID" value={license.licenseId}/></div>
               <div className="text-xs text-slate-500">Recursos: {license.features.join(', ')}</div>
               <button onClick={() => void deactivate()} className="border px-4 py-2 text-sm text-red-600">Desativar licença</button>
             </div>
