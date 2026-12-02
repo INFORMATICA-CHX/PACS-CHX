@@ -53,7 +53,7 @@ export const defaultConfig: ServerConfig = {
   logPath: 'C:\\Users\\CHX\\Desktop\\PACS REVISADO\\PACS CHX\\project\\logs',
   apiPort: 4000,
   viewerUser: 'admin',
-  viewerPassword: 'password',
+  viewerPassword: '',
   dicom: { acceptUnknownSources: false },
   remoteDevices: [],
 };

@@ -21,12 +21,12 @@ export function HomeTab({ store, onOpenViewer }: HomeTabProps) {
   const [includeSubfolders, setIncludeSubfolders] = useState(true);
   const [importing, setImporting] = useState(false);
   const [viewerUser, setViewerUser] = useState(config.viewerUser);
-  const [viewerPassword, setViewerPassword] = useState(config.viewerPassword);
+  const [viewerPassword, setViewerPassword] = useState('');
+  const [loginMessage, setLoginMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setViewerUser(config.viewerUser);
-    setViewerPassword(config.viewerPassword);
-  }, [config.viewerUser, config.viewerPassword]);
+  }, [config.viewerUser]);
 
   const localUrl = `http://localhost:${config.apiPort ?? 4000}/viewer`;
   const networkUrl = `http://[IP_DA_MAQUINA]:${config.apiPort ?? 4000}/viewer`;
@@ -57,20 +57,27 @@ export function HomeTab({ store, onOpenViewer }: HomeTabProps) {
 
   const saveViewerLogin = async () => {
     const nextUser = viewerUser.trim() || 'admin';
-    const nextPassword = viewerPassword || 'password';
+    if (viewerPassword.length < 10) {
+      setLoginMessage({ ok: false, text: 'A senha deve ter pelo menos 10 caracteres.' });
+      return;
+    }
     try {
       const saveResponse = await fetch(`http://127.0.0.1:${config.apiPort ?? 4000}/api/config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ viewerUser: nextUser, viewerPassword: nextPassword }),
+        body: JSON.stringify({ viewerUser: nextUser, viewerPassword }),
       });
-      if (!saveResponse.ok) throw new Error('Falha ao salvar');
+      const result = await saveResponse.json().catch(() => ({}));
+      if (!saveResponse.ok) throw new Error(result.error ?? 'Falha ao salvar o login.');
       setViewerUser(nextUser);
-      setViewerPassword(nextPassword);
-      setConfig({ ...config, viewerUser: nextUser, viewerPassword: nextPassword });
+      setViewerPassword('');
+      setConfig({ ...config, viewerUser: nextUser });
+      setLoginMessage({ ok: true, text: `Senha salva. Use o usuario "${nextUser}" com a nova senha para entrar no Viewer.` });
       addLog('success', `Login do Viewer atualizado para o usuario ${nextUser}`, 'CONFIG');
-    } catch {
-      addLog('error', 'Nao foi possivel salvar o login: servidor indisponivel', 'CONFIG');
+    } catch (error) {
+      const text = error instanceof TypeError ? 'Servidor indisponivel.' : error instanceof Error ? error.message : 'Falha ao salvar o login.';
+      setLoginMessage({ ok: false, text });
+      addLog('error', `Nao foi possivel salvar o login: ${text}`, 'CONFIG');
     }
   };
 
@@ -168,9 +175,11 @@ export function HomeTab({ store, onOpenViewer }: HomeTabProps) {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-gray-500">Senha</span>
+                <span className="mb-1 block text-gray-500">Nova senha</span>
                 <input
-                  type="text"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="minimo 10 caracteres"
                   value={viewerPassword}
                   onChange={(e) => setViewerPassword(e.target.value)}
                   className="w-full rounded border border-gray-300 px-2 py-1.5 font-mono text-sm text-gray-800 focus:border-blue-500 focus:outline-none"
@@ -183,7 +192,8 @@ export function HomeTab({ store, onOpenViewer }: HomeTabProps) {
                 Salvar login
               </button>
             </div>
-            <div className="mt-2 text-amber-600">Essas credenciais serao solicitadas antes da Worklist DICOM.</div>
+            {loginMessage && <div className={`mt-2 ${loginMessage.ok ? 'text-emerald-600' : 'text-red-600'}`}>{loginMessage.text}</div>}
+            <div className="mt-2 text-amber-600">Essas credenciais serao solicitadas antes da Worklist DICOM. A senha atual nao e exibida; digite uma nova para altera-la.</div>
           </div>
         </div>
       </section>

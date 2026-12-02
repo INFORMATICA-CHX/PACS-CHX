@@ -932,9 +932,15 @@ export function createApiRouter(scp, db, config, logger, getConfig, setConfig) {
     const requestedPassword = req.body?.viewerPassword;
     if (requestedPassword) {
       try {
-        const account = db.prepare('SELECT id FROM users WHERE username=?').get(req.body?.viewerUser ?? config.viewerUser ?? 'admin');
-        if (!account) return res.status(404).json({ error: 'Usuário administrativo não encontrado.' });
-        changePassword(db, Number(account.id), String(requestedPassword));
+        const username = String(req.body?.viewerUser ?? config.viewerUser ?? 'admin').trim();
+        const account = db.prepare('SELECT id FROM users WHERE username=?').get(username);
+        if (account) changePassword(db, Number(account.id), String(requestedPassword));
+        else if (Number(db.prepare('SELECT COUNT(*) AS c FROM users').get().c) === 0) {
+          // Primeira configuracao: ainda nao existe nenhuma conta, cria o administrador inicial.
+          const id = createUser(db, { username, displayName: 'Administrador PACS CHX', password: String(requestedPassword), role: 'admin' });
+          appendAudit(db, { actor: 'LOCAL', role: 'admin', action: 'USER_CREATED', resource: `USER:${id}`, details: { username, role: 'admin', source: 'manager-home' } });
+          logger.success(`Administrador inicial do Viewer criado: ${username}`, 'SECURITY');
+        } else return res.status(404).json({ error: `Usuário "${username}" não existe. Crie a conta no Console de Manutenção ou informe um usuário existente.` });
       } catch (error) { return res.status(400).json({ error: error.message }); }
     }
     const next = setConfig(mergedConfig);
