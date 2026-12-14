@@ -115,7 +115,7 @@
         "provider": "github",
         "releaseType": "release",
         "owner": "INFORMATICA-CHX",
-        "repo": "PACS-CHX"
+        "repo": "PACS-CHX-Releases"
       }
     ]
   },

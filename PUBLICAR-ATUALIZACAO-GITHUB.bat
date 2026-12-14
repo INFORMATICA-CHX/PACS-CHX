@@ -2,7 +2,14 @@
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0"
 
+rem REPO = codigo-fonte (pode ficar privado).
+rem RELEASES_REPO = repositorio PUBLICO so com os instaladores; e onde o app busca atualizacoes.
 set "REPO=INFORMATICA-CHX/PACS-CHX"
+set "RELEASES_REPO=INFORMATICA-CHX/PACS-CHX-Releases"
+rem Transicao: clientes ate a 1.0.14 ainda procuram atualizacao no repo antigo.
+rem Deixe 1 ate todos os clientes estarem na versao nova; depois mude para 0
+rem e so entao torne o repositorio de codigo privado.
+set "PUBLICAR_NO_REPO_ANTIGO=1"
 set "PUBLISH_CURRENT=0"
 if /I "%~1"=="--current" set "PUBLISH_CURRENT=1"
 
@@ -12,6 +19,8 @@ where gh >nul 2>nul || goto missing_gh
 
 call :ensure_github_auth
 if errorlevel 1 goto gh_not_authenticated
+call :ensure_releases_repo
+if errorlevel 1 goto releases_repo_failed
 
 for /f "delims=" %%B in ('git branch --show-current 2^>nul') do set "BRANCH=%%B"
 if not defined BRANCH goto detached_head
@@ -27,11 +36,13 @@ set "NEXT_VERSION="
 for /f "delims=" %%V in ('node -e "const p=require('./package.json'); const a=p.version.split('.').map(Number); if(a.length!==3||a.some(Number.isNaN))process.exit(1); a[2]++; console.log(a.join('.'))" 2^>nul') do set "NEXT_VERSION=%%V"
 if not defined NEXT_VERSION goto bad_version
 set "TAG=v%NEXT_VERSION%"
-gh release view "%TAG%" --repo "%REPO%" >nul 2>nul
+gh release view "%TAG%" --repo "%RELEASES_REPO%" >nul 2>nul
 if not errorlevel 1 goto tag_exists
 
 echo.
-echo Repositorio: %REPO%
+echo Repositorio de codigo: %REPO%
+echo Repositorio de releases: %RELEASES_REPO%
+if "%PUBLICAR_NO_REPO_ANTIGO%"=="1" echo Transicao ativa: release tambem sera publicada em %REPO%
 echo Branch: %BRANCH%
 echo Versao atual: %CURRENT_VERSION%
 echo Nova versao: %NEXT_VERSION%
@@ -80,16 +91,12 @@ if not exist "%LATEST%" goto missing_latest
 git -c credential.helper= -c "credential.https://github.com.helper=!gh auth git-credential" push origin "%BRANCH%"
 if errorlevel 1 goto push_failed
 
-if exist "%BLOCKMAP%" (
-  gh release create "%TAG%" "%INSTALLER%" "%LATEST%" "%BLOCKMAP%" --repo "%REPO%" --target "%BRANCH%" --title "PACS CHX %TAG%" --generate-notes
-) else (
-  gh release create "%TAG%" "%INSTALLER%" "%LATEST%" --repo "%REPO%" --target "%BRANCH%" --title "PACS CHX %TAG%" --generate-notes
-)
+call :publish_release
 if errorlevel 1 goto release_failed
 
 echo.
 echo Release %TAG% publicada com sucesso.
-echo https://github.com/%REPO%/releases/tag/%TAG%
+echo https://github.com/%RELEASES_REPO%/releases/tag/%TAG%
 pause
 exit /b 0
 
@@ -101,7 +108,7 @@ set "LATEST=release\latest.yml"
 set "BLOCKMAP=release\PACS-CHX-Setup-%VERSION%.exe.blockmap"
 if not exist "%INSTALLER%" goto missing_installer
 if not exist "%LATEST%" goto missing_latest
-gh release view "%TAG%" --repo "%REPO%" >nul 2>nul
+gh release view "%TAG%" --repo "%RELEASES_REPO%" >nul 2>nul
 if not errorlevel 1 goto tag_exists
 echo.
 echo Publicar assets existentes para %TAG%.
@@ -109,14 +116,10 @@ choice /C SN /N /M "Confirma o upload? [S/N] "
 if errorlevel 2 goto cancelled
 git -c credential.helper= -c "credential.https://github.com.helper=!gh auth git-credential" push origin "%BRANCH%"
 if errorlevel 1 goto push_failed
-if exist "%BLOCKMAP%" (
-  gh release create "%TAG%" "%INSTALLER%" "%LATEST%" "%BLOCKMAP%" --repo "%REPO%" --target "%BRANCH%" --title "PACS CHX %TAG%" --generate-notes
-) else (
-  gh release create "%TAG%" "%INSTALLER%" "%LATEST%" --repo "%REPO%" --target "%BRANCH%" --title "PACS CHX %TAG%" --generate-notes
-)
+call :publish_release
 if errorlevel 1 goto release_failed
 echo Release %TAG% publicada com sucesso.
-echo https://github.com/%REPO%/releases/tag/%TAG%
+echo https://github.com/%RELEASES_REPO%/releases/tag/%TAG%
 pause
 exit /b 0
 
@@ -172,6 +175,9 @@ goto failed_pause
 :push_failed
 echo ERRO: nao foi possivel enviar a branch. Verifique a autenticacao e tente novamente.
 goto failed_pause
+:releases_repo_failed
+echo ERRO: nao foi possivel acessar ou criar o repositorio %RELEASES_REPO%.
+goto failed_pause
 :release_failed
 echo ERRO: o commit foi enviado, mas a GitHub Release falhou. Publique os assets manualmente ou tente novamente.
 goto failed_pause
@@ -190,6 +196,24 @@ if not errorlevel 1 exit /b 0
 call :authenticate_github
 if errorlevel 1 exit /b 1
 gh auth status >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+:ensure_releases_repo
+gh repo view "%RELEASES_REPO%" >nul 2>nul
+if not errorlevel 1 exit /b 0
+echo.
+echo Criando repositorio publico de releases %RELEASES_REPO%...
+call gh repo create "%RELEASES_REPO%" --public --add-readme --description "Instaladores e atualizacoes do PACS CHX"
+if errorlevel 1 exit /b 1
+exit /b 0
+:publish_release
+set "ASSETS="%INSTALLER%" "%LATEST%""
+if exist "%BLOCKMAP%" set "ASSETS="%INSTALLER%" "%LATEST%" "%BLOCKMAP%""
+call gh release create "%TAG%" %ASSETS% --repo "%RELEASES_REPO%" --title "PACS CHX %TAG%" --notes "Atualizacao PACS CHX %TAG%"
+if errorlevel 1 exit /b 1
+if not "%PUBLICAR_NO_REPO_ANTIGO%"=="1" exit /b 0
+echo Publicando tambem em %REPO% (transicao para clientes antigos)...
+call gh release create "%TAG%" %ASSETS% --repo "%REPO%" --target "%BRANCH%" --title "PACS CHX %TAG%" --generate-notes
 if errorlevel 1 exit /b 1
 exit /b 0
 :failed_pause

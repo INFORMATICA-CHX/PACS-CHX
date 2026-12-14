@@ -23,6 +23,10 @@ let serverLastError;
 let updateCheckStarted = false;
 let updateResolved = false;
 let updaterLogPath;
+// Verificacao periodica enquanto o PACS fica aberto (clientes que nunca fecham o app).
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 horas
+let updateDownloadedVersion = null;
+let updatePromptOpen = false;
 
 function configuredDataDir() {
   try {
@@ -351,17 +355,20 @@ app.whenReady().then(async () => {
     autoUpdater.logger = console;
     autoUpdater.on('update-available', (info) => {
       updaterLog('Atualizacao encontrada.', `versao=${info.version}`);
+      if (updateResolved) return; // verificacao em segundo plano: baixa sem abrir janela
       console.info(`[PACS CHX] Atualizacao ${info.version} encontrada; baixando em segundo plano.`);
       showUpdateWindow(`Baixando a versão ${info.version}…`);
     });
     autoUpdater.on('update-not-available', (info) => {
       updaterLog('Nenhuma atualizacao disponivel.', `versao=${info?.version ?? app.getVersion()}`);
+      if (updateResolved) return;
       console.info('[PACS CHX] PACS CHX esta atualizado.');
       showUpdateWindow('PACS CHX está atualizado. Iniciando…');
       setTimeout(openManagerWindow, 700);
     });
     autoUpdater.on('download-progress', (progress) => {
       updaterLog('Progresso do download.', `percent=${progress.percent.toFixed(1)} bytesPerSecond=${progress.bytesPerSecond} transferred=${progress.transferred} total=${progress.total}`);
+      if (updateResolved) return;
       showUpdateWindow('Baixando atualização…', progress.percent);
     });
     autoUpdater.on('error', (error) => {
@@ -371,8 +378,15 @@ app.whenReady().then(async () => {
     });
     autoUpdater.on('update-downloaded', async (info) => {
       updaterLog('Atualizacao baixada e pronta para instalar.', `versao=${info.version}`);
-      showUpdateWindow(`Versão ${info.version} baixada.`, 100);
-      const result = await dialog.showMessageBox(updateWindow, {
+      updateDownloadedVersion = info.version;
+      const inBackground = updateResolved;
+      if (inBackground && updatePromptOpen) return;
+      updatePromptOpen = true;
+      if (!inBackground) showUpdateWindow(`Versão ${info.version} baixada.`, 100);
+      const parent = inBackground
+        ? (managerWindow && !managerWindow.isDestroyed() ? managerWindow : undefined)
+        : updateWindow;
+      const messageOptions = {
         type: 'info',
         title: 'Atualização pronta',
         message: `A versão ${info.version} do PACS CHX foi baixada.`,
@@ -380,13 +394,18 @@ app.whenReady().then(async () => {
         buttons: ['Reiniciar agora', 'Depois'],
         defaultId: 0,
         cancelId: 1,
-      });
+      };
+      const result = parent
+        ? await dialog.showMessageBox(parent, messageOptions)
+        : await dialog.showMessageBox(messageOptions);
+      updatePromptOpen = false;
       if (result.response === 0) {
         updaterLog('Usuario aceitou reiniciar para instalar.', `versao=${info.version}`);
         // Silencioso (/S) e reabre o PACS ao terminar; a pasta de dados e
         // preservada pelo customInstall do build/installer.nsh.
         autoUpdater.quitAndInstall(true, true);
       } else {
+        // autoInstallOnAppQuit instala quando o PACS for fechado.
         updaterLog('Usuario adiou a instalacao.', `versao=${info.version}`);
         openManagerWindow();
       }
@@ -399,6 +418,19 @@ app.whenReady().then(async () => {
       console.warn(`[PACS CHX] Verificacao de atualizacao indisponivel: ${error.message}`);
       openManagerWindow();
     });
+    setInterval(() => {
+      if (!updateResolved || updatePromptOpen) return;
+      if (updateDownloadedVersion) {
+        // Ja baixada e adiada: so relembra, sem baixar de novo.
+        updaterLog('Lembrete de atualizacao pendente.', `versao=${updateDownloadedVersion}`);
+        autoUpdater.emit('update-downloaded', { version: updateDownloadedVersion });
+        return;
+      }
+      updaterLog('Verificacao periodica de atualizacao.', `versao=${app.getVersion()}`);
+      autoUpdater.checkForUpdates().catch((error) => {
+        updaterLog('ERRO na verificacao periodica.', describeUpdaterError(error));
+      });
+    }, UPDATE_CHECK_INTERVAL_MS).unref?.();
   } else {
     createWindow();
   }
